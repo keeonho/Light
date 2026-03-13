@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>ARMY Catch!</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --purple: #8B5CF6;
+    --pink: #EC4899;
+    --gold: #F59E0B;
+    --navy: #0a0a1a;
+  }
+
+  body {
+    background: var(--navy);
+    font-family: 'Nunito', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    touch-action: none;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  /* ===== HUD ===== */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px 8px;
+    background: linear-gradient(to bottom, rgba(10,10,26,0.9), transparent);
+  }
+  .hud-box {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 14px;
+    padding: 6px 14px;
+    text-align: center;
+    min-width: 70px;
+  }
+  .hud-label { font-size: 9px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; }
+  .hud-val { font-family: 'Bebas Neue', cursive; font-size: 24px; color: #fff; line-height: 1; }
+  #livesDisplay { font-size: 18px; letter-spacing: 2px; }
+
+  /* ===== GAME CANVAS ===== */
+  #gameCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 10;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(10,10,26,0.75);
+    backdrop-filter: blur(8px);
+  }
+  .screen.active { display: flex; }
+
+  .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(139,92,246,0.4);
+    border-radius: 28px;
+    padding: 32px 28px;
+    width: 100%;
+    max-width: 340px;
+    text-align: center;
+    box-shadow: 0 0 40px rgba(139,92,246,0.2), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .card .icon { font-size: 56px; margin-bottom: 10px; display: block; }
+  .card h1 {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 38px;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, #A78BFA, #EC4899);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .card p { color: rgba(255,255,255,0.5); font-size: 13px; line-height: 1.7; margin-bottom: 22px; }
+  .score-giant {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 80px;
+    background: linear-gradient(135deg, #F59E0B, #EC4899);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1;
+    margin: 6px 0;
+  }
+  .score-sub { color: rgba(255,255,255,0.45); font-size: 13px; margin-bottom: 18px; }
+
+  .btn-main {
+    width: 100%;
+    padding: 15px;
+    border-radius: 50px;
+    border: none;
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    color: #fff;
+    font-family: 'Bebas Neue', cursive;
+    font-size: 20px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(139,92,246,0.5);
+    transition: transform 0.15s;
+    margin-top: 6px;
+  }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-sec {
+    width: 100%;
+    padding: 13px;
+    border-radius: 50px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: transparent;
+    color: rgba(255,255,255,0.7);
+    font-family: 'Nunito', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+
+  /* ===== LEADERBOARD ===== */
+  #lbWrap { width: 100%; margin-top: 14px; }
+  #lbWrap h3 { font-size: 11px; color: rgba(139,92,246,0.8); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 800; margin-bottom: 8px; }
+  .lb-row { display:flex; align-items:center; padding:7px 12px; border-radius:12px; margin-bottom:4px; background:rgba(255,255,255,0.04); font-size:13px; }
+  .lb-row.me { background:rgba(139,92,246,0.15); border:1px solid rgba(139,92,246,0.3); }
+  .lb-rank { width:24px; font-size:14px; }
+  .lb-name { flex:1; color:#fff; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-score { font-weight:800; color:#F59E0B; }
+  .lb-load { text-align:center; color:rgba(255,255,255,0.3); font-size:12px; padding:10px 0; }
+
+  /* ===== COMBO TOAST ===== */
+  #toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+    font-family: 'Bebas Neue', cursive;
+    font-size: 32px;
+    color: #F59E0B;
+    text-shadow: 0 0 20px rgba(245,158,11,0.8);
+    z-index: 40;
+    pointer-events: none;
+    transition: transform 0.15s, opacity 0.3s;
+    opacity: 0;
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) scale(1); opacity: 1; }
+
+  /* ===== PARTICLES ===== */
+  .ptcl {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    z-index: 35;
+    animation: fly 0.7s ease-out forwards;
+  }
+  @keyframes fly {
+    0%{transform:translate(0,0) scale(1);opacity:1}
+    100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-label">SKOR</div>
+    <div class="hud-val" id="scoreHud">0</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">NYAWA</div>
+    <div class="hud-val" id="livesDisplay">💜💜💜</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">LEVEL</div>
+    <div class="hud-val" id="levelHud">1</div>
+  </div>
+</div>
+
+<!-- START -->
+<div class="screen active" id="startScreen">
+  <div class="card">
+    <span class="icon">💜</span>
+    <h1>ARMY CATCH!</h1>
+    <p>Tangkap lightstick ARMY yang jatuh!<br>Jangan sampai kelewat atau nyawa habis.</p>
+    <button class="btn-main" onclick="startGame()">▶ MULAI</button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen" id="overScreen">
+  <div class="card">
+    <span class="icon">😭</span>
+    <h1>GAME OVER</h1>
+    <div class="score-giant" id="finalScore">0</div>
+    <div class="score-sub" id="finalLevel">Level 1</div>
+    <div id="lbWrap">
+      <h3>🏆 Top Skor Global</h3>
+      <div id="lbList"><div class="lb-load">Memuat...</div></div>
+    </div>
+    <button class="btn-main" onclick="startGame()">🔄 MAIN LAGI</button>
+  </div>
+</div>
+
+<div id="toast">⚡ COMBO!</div>
+
+<script>
+// ==================== CONFIG ====================
+const SUPABASE_URL = "https://cqclxsdpxvdftciwekiu.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxY2x4c2RweHZkZnRjaXdla2l1Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MzM5NDc0MCwiZXhwIjoyMDg4OTcwNzQwfQ.CY5aAmH8XWYxZntq1eUSBovdhEMhhoRu7jWYtC6kF9M";
+const BG_URL    = "https://files.catbox.moe/qv0ymw.jpg";
+const STICK_URL = "https://files.catbox.moe/xn5e1w.png";
+
+// ==================== TELEGRAM ====================
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const tgUser  = tg?.initDataUnsafe?.user;
+const userId   = tgUser?.id   || ("g_" + Math.random().toString(36).slice(2,7));
+const userName = tgUser ? (tgUser.first_name + (tgUser.last_name ? " "+tgUser.last_name : "")) : "Guest";
+
+// ==================== CANVAS ====================
+const bgC  = document.getElementById('bgCanvas');
+const bgX  = bgC.getContext('2d');
+const gc   = document.getElementById('gameCanvas');
+const ctx  = gc.getContext('2d');
+
+const bgImg   = new Image(); bgImg.crossOrigin="anonymous"; bgImg.src = BG_URL;
+const stickImg = new Image(); stickImg.crossOrigin="anonymous"; stickImg.src = STICK_URL;
+
+function resize() {
+  bgC.width = gc.width = window.innerWidth;
+  bgC.height = gc.height = window.innerHeight;
+  if (catcher) catcher.y = gc.height - 80;
+}
+window.addEventListener('resize', resize);
+
+// ==================== STATE ====================
+let score=0, lives=3, level=1, combo=0;
+let gameRunning=false;
+let animId=null;
+let sticks=[], particles=[], effects=[];
+let spawnTimer=0, spawnInterval=60;
+let frameCount=0;
+
+// ==================== CATCHER ====================
+const catcher = {
+  x: 0, y: 0,
+  w: 90, h: 20,
+  targetX: 0,
+  color: '#8B5CF6'
+};
+
+// ==================== TOUCH / MOUSE ====================
+function handleMove(ex) {
+  catcher.targetX = ex - catcher.w / 2;
+}
+gc.addEventListener('touchmove', e => { e.preventDefault(); handleMove(e.touches[0].clientX); }, { passive: false });
+gc.addEventListener('touchstart', e => { e.preventDefault(); handleMove(e.touches[0].clientX); }, { passive: false });
+gc.addEventListener('mousemove', e => handleMove(e.clientX));
+
+// ==================== DRAW BG ====================
+function drawBg() {
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    // Scale cover
+    const r = Math.max(bgC.width/bgImg.naturalWidth, bgC.height/bgImg.naturalHeight);
+    const w = bgImg.naturalWidth*r, h = bgImg.naturalHeight*r;
+    bgX.drawImage(bgImg, (bgC.width-w)/2, (bgC.height-h)/2, w, h);
+    // Dark overlay
+    bgX.fillStyle = 'rgba(10,10,26,0.55)';
+    bgX.fillRect(0,0,bgC.width,bgC.height);
+  } else {
+    bgX.fillStyle = '#0a0a1a';
+    bgX.fillRect(0,0,bgC.width,bgC.height);
+  }
+}
+
+// ==================== DRAW CATCHER ====================
+function drawCatcher() {
+  const x = catcher.x, y = catcher.y, w = catcher.w, h = catcher.h;
+  ctx.save();
+  // Glow
+  ctx.shadowColor = '#8B5CF6';
+  ctx.shadowBlur = 18;
+  // Body
+  const grad = ctx.createLinearGradient(x,y,x+w,y+h);
+  grad.addColorStop(0,'#8B5CF6');
+  grad.addColorStop(1,'#EC4899');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  // Shine
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath();
+  ctx.roundRect(x+4, y+3, w-8, 5, 4);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ==================== STICKS ====================
+function spawnStick() {
+  const W = gc.width;
+  sticks.push({
+    x: 20 + Math.random() * (W-60),
+    y: -60,
+    w: 36, h: 60,
+    speed: 3 + level * 0.5 + Math.random() * 1.5,
+    rotation: (Math.random()-0.5)*0.3,
+    rotSpeed: (Math.random()-0.5)*0.04
+  });
+}
+
+function drawStick(s) {
+  ctx.save();
+  ctx.translate(s.x + s.w/2, s.y + s.h/2);
+  ctx.rotate(s.rotation);
+  if (stickImg.complete && stickImg.naturalWidth > 0) {
+    ctx.drawImage(stickImg, -s.w/2, -s.h/2, s.w, s.h);
+  } else {
+    // Fallback lightstick shape
+    ctx.fillStyle = '#A78BFA';
+    ctx.shadowColor = '#8B5CF6';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.roundRect(-6, -s.h/2, 12, s.h*0.65, 4);
+    ctx.fill();
+    ctx.fillStyle = '#F3E8FF';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, -s.h/2+8, 14, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ==================== PARTICLES ====================
+function spawnParticles(x, y) {
+  const colors = ['#8B5CF6','#EC4899','#F59E0B','#fff','#A78BFA'];
+  for (let i=0;i<12;i++) {
+    const el = document.createElement('div');
+    el.className='ptcl';
+    const angle = Math.random()*Math.PI*2;
+    const dist = 30+Math.random()*60;
+    el.style.cssText=`left:${x}px;top:${y}px;width:${4+Math.random()*5}px;height:${4+Math.random()*5}px;background:${colors[Math.floor(Math.random()*colors.length)]};--tx:${Math.cos(angle)*dist}px;--ty:${Math.sin(angle)*dist}px;`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),750);
+  }
+}
+
+// ==================== SCORE EFFECT ====================
+function showScoreEffect(x, y, text) {
+  effects.push({ x, y, text, alpha:1, vy:-2, life:60 });
+}
+
+// ==================== TOAST ====================
+function showToast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 700);
+}
+
+// ==================== UPDATE ====================
+function updateGame() {
+  frameCount++;
+
+  // Smooth catcher
+  catcher.x += (catcher.targetX - catcher.x) * 0.18;
+  catcher.x = Math.max(0, Math.min(gc.width - catcher.w, catcher.x));
+
+  // Spawn
+  spawnTimer++;
+  const interval = Math.max(20, spawnInterval - level * 4);
+  if (spawnTimer >= interval) { spawnTimer=0; spawnStick(); }
+
+  // Level up every 10 score
+  const newLevel = Math.floor(score/10)+1;
+  if (newLevel !== level) {
+    level = newLevel;
+    document.getElementById('levelHud').textContent = level;
+    showToast(`⚡ LEVEL ${level}!`);
+  }
+
+  // Update sticks
+  for (let i=sticks.length-1;i>=0;i--) {
+    const s = sticks[i];
+    s.y += s.speed;
+    s.rotation += s.rotSpeed;
+
+    // Catch check
+    const cx = catcher.x, cy = catcher.y;
+    const cw = catcher.w, ch = catcher.h;
+    const sx = s.x, sy = s.y+s.h, sw = s.w;
+
+    if (sy >= cy && sy <= cy+ch+s.speed && sx+sw > cx && sx < cx+cw) {
+      // CAUGHT!
+      combo++;
+      score += combo > 2 ? 2 : 1;
+      document.getElementById('scoreHud').textContent = score;
+      spawnParticles(s.x+s.w/2, cy);
+      showScoreEffect(s.x+s.w/2, cy-10, combo>2?`+2 x${combo}`:'+1');
+      if (combo === 3) showToast('🔥 COMBO x3!');
+      else if (combo === 5) showToast('💥 COMBO x5!');
+      else if (combo >= 7) showToast(`⚡ COMBO x${combo}!`);
+      sticks.splice(i,1);
+      continue;
+    }
+
+    // Missed
+    if (s.y > gc.height+10) {
+      combo=0;
+      lives--;
+      const liveStr = '💜'.repeat(Math.max(0,lives)) + '🖤'.repeat(Math.max(0,3-lives));
+      document.getElementById('livesDisplay').textContent = liveStr;
+      sticks.splice(i,1);
+      if (lives<=0) { gameOver(); return; }
+    }
+  }
+
+  // Effects
+  for (let i=effects.length-1;i>=0;i--) {
+    const e=effects[i];
+    e.y+=e.vy; e.alpha-=1/e.life; e.life--;
+    if(e.life<=0) effects.splice(i,1);
+  }
+}
+
+// ==================== RENDER ====================
+function renderGame() {
+  ctx.clearRect(0,0,gc.width,gc.height);
+  sticks.forEach(drawStick);
+  drawCatcher();
+  // Score effects
+  effects.forEach(e=>{
+    ctx.save();
+    ctx.globalAlpha=e.alpha;
+    ctx.font='bold 18px Nunito';
+    ctx.fillStyle='#F59E0B';
+    ctx.textAlign='center';
+    ctx.shadowColor='#F59E0B';
+    ctx.shadowBlur=8;
+    ctx.fillText(e.text,e.x,e.y);
+    ctx.restore();
+  });
+}
+
+// ==================== LOOP ====================
+function loop() {
+  if (!gameRunning) return;
+  drawBg();
+  updateGame();
+  renderGame();
+  animId = requestAnimationFrame(loop);
+}
+
+// ==================== START ====================
+function startGame() {
+  score=0; lives=3; level=1; combo=0;
+  sticks=[]; effects=[]; particles=[];
+  spawnTimer=0; frameCount=0; gameRunning=true;
+
+  document.getElementById('scoreHud').textContent='0';
+  document.getElementById('levelHud').textContent='1';
+  document.getElementById('livesDisplay').textContent='💜💜💜';
+
+  hideAll();
+  resize();
+  catcher.x = catcher.targetX = gc.width/2 - catcher.w/2;
+  catcher.y = gc.height - 80;
+
+  cancelAnimationFrame(animId);
+  loop();
+}
+
+function hideAll() {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+}
+
+// ==================== GAME OVER ====================
+async function gameOver() {
+  gameRunning = false;
+  cancelAnimationFrame(animId);
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('finalLevel').textContent = `Level ${level} • Skor ${score}`;
+  document.getElementById('overScreen').classList.add('active');
+  await saveScore();
+  await loadLeaderboard();
+}
+
+// ==================== SUPABASE ====================
+async function saveScore() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/catch_scores?user_id=eq.${userId}`,
+      { headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}` }});
+    const ex = await res.json();
+    if (ex && ex.length>0) {
+      if (score > ex[0].score) {
+        await fetch(`${SUPABASE_URL}/rest/v1/catch_scores?user_id=eq.${userId}`, {
+          method:'PATCH',
+          headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, 'Content-Type':'application/json' },
+          body: JSON.stringify({ score, level, username:userName, updated_at:new Date().toISOString() })
+        });
+      }
+    } else {
+      await fetch(`${SUPABASE_URL}/rest/v1/catch_scores`, {
+        method:'POST',
+        headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, 'Content-Type':'application/json' },
+        body: JSON.stringify({ user_id:String(userId), username:userName, score, level, created_at:new Date().toISOString(), updated_at:new Date().toISOString() })
+      });
+    }
+  } catch(e){ console.error(e); }
+}
+
+async function loadLeaderboard() {
+  const el = document.getElementById('lbList');
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/catch_scores?order=score.desc&limit=5`,
+      { headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}` }});
+    const data = await res.json();
+    if (!data||!data.length) { el.innerHTML='<div class="lb-load">Belum ada skor</div>'; return; }
+    const icons=['🥇','🥈','🥉','4️⃣','5️⃣'];
+    el.innerHTML = data.map((r,i)=>`
+      <div class="lb-row ${String(r.user_id)===String(userId)?'me':''}">
+        <span class="lb-rank">${icons[i]}</span>
+        <span class="lb-name">${esc(r.username||'Unknown')}</span>
+        <span class="lb-score">${r.score}</span>
+      </div>`).join('');
+  } catch(e){ el.innerHTML='<div class="lb-load">Gagal memuat</div>'; }
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Init
+resize();
+drawBg();
+</script>
+</body>
+</html>
